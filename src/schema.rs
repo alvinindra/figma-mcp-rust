@@ -318,6 +318,43 @@ pub fn validate_rpc(
             None
         }
 
+        "set_text_range_fills" => {
+            if let Some(m) = require_single_node_id(node_ids) {
+                return Some(m);
+            }
+            let color = str_param(params, "color").unwrap_or("");
+            if color.is_empty() {
+                return Some("color is required (hex string e.g. #FF5733)".into());
+            }
+            if let Some(mode) = str_param(params, "mode") {
+                if !matches!(mode, "replace" | "append") {
+                    return Some("mode must be 'replace' or 'append'".into());
+                }
+            }
+            for key in ["start", "end"] {
+                match f64_param(params, key) {
+                    None => return Some(format!("{} is required", key)),
+                    Some(v) if v < 0.0 || v.fract() != 0.0 => {
+                        return Some(format!("{} must be a non-negative integer", key))
+                    }
+                    _ => {}
+                }
+            }
+            let start = f64_param(params, "start").unwrap_or(0.0);
+            let end = f64_param(params, "end").unwrap_or(0.0);
+            if end <= start {
+                return Some("end must be greater than start".into());
+            }
+            None
+        }
+
+        "execute_figma_code" => {
+            if str_param(params, "code").unwrap_or("").is_empty() {
+                return Some("code is required".into());
+            }
+            None
+        }
+
         "move_nodes" => {
             if let Some(m) = require_node_ids(node_ids) {
                 return Some(m);
@@ -1101,6 +1138,84 @@ mod tests {
     fn group_nodes_requires_two() {
         assert!(validate_rpc("group_nodes", &["1:1".into()], &Map::new()).is_some());
         assert!(validate_rpc("group_nodes", &["1:1".into(), "2:2".into()], &Map::new()).is_none());
+    }
+
+    #[test]
+    fn set_text_range_fills_validation() {
+        // Missing everything.
+        assert!(validate_rpc("set_text_range_fills", &[], &Map::new()).is_some());
+        // Missing color.
+        assert!(validate_rpc(
+            "set_text_range_fills",
+            &["1:1".into()],
+            &obj(json!({ "start": 0, "end": 1 }))
+        )
+        .is_some());
+        // Missing start/end.
+        assert!(validate_rpc(
+            "set_text_range_fills",
+            &["1:1".into()],
+            &obj(json!({ "color": "#FF0000" }))
+        )
+        .is_some());
+        // Negative or fractional indices.
+        assert!(validate_rpc(
+            "set_text_range_fills",
+            &["1:1".into()],
+            &obj(json!({ "color": "#FF0000", "start": -1, "end": 2 }))
+        )
+        .is_some());
+        assert!(validate_rpc(
+            "set_text_range_fills",
+            &["1:1".into()],
+            &obj(json!({ "color": "#FF0000", "start": 0.5, "end": 2 }))
+        )
+        .is_some());
+        // end must exceed start.
+        assert!(validate_rpc(
+            "set_text_range_fills",
+            &["1:1".into()],
+            &obj(json!({ "color": "#FF0000", "start": 2, "end": 2 }))
+        )
+        .is_some());
+        assert!(validate_rpc(
+            "set_text_range_fills",
+            &["1:1".into()],
+            &obj(json!({ "color": "#FF0000", "start": 3, "end": 1 }))
+        )
+        .is_some());
+        // Bad mode.
+        assert!(validate_rpc(
+            "set_text_range_fills",
+            &["1:1".into()],
+            &obj(json!({ "color": "#FF0000", "start": 0, "end": 1, "mode": "stack" }))
+        )
+        .is_some());
+        // Happy paths.
+        assert!(validate_rpc(
+            "set_text_range_fills",
+            &["1:1".into()],
+            &obj(json!({ "color": "#FF0000", "start": 0, "end": 1 }))
+        )
+        .is_none());
+        assert!(validate_rpc(
+            "set_text_range_fills",
+            &["1:1".into()],
+            &obj(json!({ "color": "#FF0000", "start": 0, "end": 1, "mode": "append", "opacity": 0.5 }))
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn execute_figma_code_validation() {
+        assert!(validate_rpc("execute_figma_code", &[], &Map::new()).is_some());
+        assert!(validate_rpc("execute_figma_code", &[], &obj(json!({ "code": "" }))).is_some());
+        assert!(validate_rpc(
+            "execute_figma_code",
+            &[],
+            &obj(json!({ "code": "return 1;" }))
+        )
+        .is_none());
     }
 
     #[test]

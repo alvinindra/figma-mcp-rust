@@ -62,6 +62,45 @@ export const handleWriteModifyRequest = async (request: any) => {
       };
     }
 
+    case "set_text_range_fills": {
+      const p = request.params || {};
+      const nodeId = request.nodeIds && request.nodeIds[0];
+      if (!nodeId) throw new Error("nodeId is required");
+      const node = await figma.getNodeByIdAsync(nodeId);
+      if (!node) throw new Error(`Node not found: ${nodeId}`);
+      if (node.type !== "TEXT") throw new Error(`Node ${nodeId} is not a TEXT node`);
+      const text = node as TextNode;
+      const len = text.characters.length;
+      const start = Number(p.start);
+      const end = Number(p.end);
+      if (!Number.isInteger(start) || !Number.isInteger(end)) {
+        throw new Error("start and end must be integers");
+      }
+      if (start < 0 || end > len || start >= end) {
+        throw new Error(
+          `Invalid range [${start}, ${end}) — the text has ${len} characters; need 0 <= start < end <= ${len}`
+        );
+      }
+      const newFill = makeSolidPaint(p.color, p.opacity != null ? p.opacity : undefined);
+      let fills: Paint[];
+      if (p.mode === "append") {
+        // A single character always carries exactly one fill list, so the
+        // first character of the range is an unambiguous base to stack on.
+        const existing = text.getRangeFills(start, start + 1);
+        fills = [...(existing === figma.mixed ? [] : (existing as Paint[])), newFill];
+      } else {
+        fills = [newFill];
+      }
+      // Fills only affect color, not layout, so no font loading is required.
+      text.setRangeFills(start, end, fills);
+      figma.commitUndo();
+      return {
+        type: request.type,
+        requestId: request.requestId,
+        data: { id: text.id, name: text.name, start, end },
+      };
+    }
+
     case "move_nodes": {
       const p = request.params || {};
       const nodeIds = request.nodeIds || [];

@@ -544,3 +544,132 @@ describe("find_replace_text", () => {
     await expect(handleWriteModifyRequest(makeRequest("find_replace_text", [], { find: "x" }))).rejects.toThrow("replace is required");
   });
 });
+
+// ── set_text_range_fills ──────────────────────────────────────────────────────
+
+const makeRangeTextNode = (characters: string, initialFill: any) => {
+  const baseFills = [initialFill];
+  const fillsPerChar: any[][] = [];
+  for (let i = 0; i < characters.length; i++) fillsPerChar.push(baseFills);
+  const node: any = {
+    id: "1:1", name: "Label", type: "TEXT", characters,
+    fillsPerChar,
+    getRangeFills: (start: number, end: number) => {
+      const first = fillsPerChar[start];
+      for (let i = start + 1; i < end; i++) {
+        if (fillsPerChar[i] !== first) return (globalThis as any).figma.mixed;
+      }
+      return first;
+    },
+    setRangeFills: (start: number, end: number, fills: any[]) => {
+      for (let i = start; i < end; i++) fillsPerChar[i] = fills;
+    },
+  };
+  return node;
+};
+
+describe("set_text_range_fills", () => {
+  const black = { type: "SOLID", color: { r: 0, g: 0, b: 0 } };
+
+  beforeEach(() => {
+    (globalThis as any).figma = {
+      ...(globalThis as any).figma,
+      mixed: Symbol("figma.mixed"),
+    };
+  });
+
+  it("colors only the requested character range", async () => {
+    const node = makeRangeTextNode("COOL.", black);
+    mockNodes["1:1"] = node;
+    const res = await handleWriteModifyRequest(makeRequest("set_text_range_fills", ["1:1"], {
+      start: 4, end: 5, color: "#FF8800",
+    }));
+    expect(res?.data.start).toBe(4);
+    expect(res?.data.end).toBe(5);
+    // The '.' at index 4 got the new fill; the rest still points at the original fills.
+    expect(node.fillsPerChar[4][0].color).toEqual({ r: 1, g: 136 / 255, b: 0 });
+    for (const i of [0, 1, 2, 3]) {
+      // Untouched characters still share the original fills array.
+      expect(node.fillsPerChar[i]).toBe(node.fillsPerChar[0]);
+      expect(node.fillsPerChar[i][0]).toBe(black);
+    }
+    expect(node.fillsPerChar[4]).not.toBe(node.fillsPerChar[0]);
+    expect(commitUndoCalled).toBe(true);
+  });
+
+  it("replaces fills by default even when the range had a fill already", async () => {
+    const node = makeRangeTextNode("hey", black);
+    mockNodes["1:1"] = node;
+    await handleWriteModifyRequest(makeRequest("set_text_range_fills", ["1:1"], {
+      start: 0, end: 3, color: "#FF0000",
+    }));
+    expect(node.fillsPerChar[0]).toHaveLength(1);
+    expect(node.fillsPerChar[0][0].color).toEqual({ r: 1, g: 0, b: 0 });
+  });
+
+  it("append mode stacks on the fills of the first character in the range", async () => {
+    const node = makeRangeTextNode("hey", black);
+    mockNodes["1:1"] = node;
+    await handleWriteModifyRequest(makeRequest("set_text_range_fills", ["1:1"], {
+      start: 0, end: 2, color: "#FF0000", mode: "append",
+    }));
+    expect(node.fillsPerChar[0]).toHaveLength(2);
+    expect(node.fillsPerChar[0][0]).toBe(black);
+    expect(node.fillsPerChar[0][1].color).toEqual({ r: 1, g: 0, b: 0 });
+    expect(node.fillsPerChar[1]).toBe(node.fillsPerChar[0]);
+  });
+
+  it("applies opacity override onto the paint", async () => {
+    const node = makeRangeTextNode("hi", black);
+    mockNodes["1:1"] = node;
+    await handleWriteModifyRequest(makeRequest("set_text_range_fills", ["1:1"], {
+      start: 0, end: 1, color: "#FF0000", opacity: 0.5,
+    }));
+    expect(node.fillsPerChar[0][0].opacity).toBe(0.5);
+  });
+
+  it("throws for non-TEXT nodes", async () => {
+    mockNodes["1:1"] = { id: "1:1", type: "FRAME" };
+    await expect(handleWriteModifyRequest(makeRequest("set_text_range_fills", ["1:1"], {
+      start: 0, end: 1, color: "#FF0000",
+    }))).rejects.toThrow("not a TEXT node");
+  });
+
+  it("throws for missing node", async () => {
+    await expect(handleWriteModifyRequest(makeRequest("set_text_range_fills", ["9:9"], {
+      start: 0, end: 1, color: "#FF0000",
+    }))).rejects.toThrow("Node not found");
+  });
+
+  it("throws when end exceeds the text length", async () => {
+    const node = makeRangeTextNode("hi", black);
+    mockNodes["1:1"] = node;
+    await expect(handleWriteModifyRequest(makeRequest("set_text_range_fills", ["1:1"], {
+      start: 0, end: 3, color: "#FF0000",
+    }))).rejects.toThrow("Invalid range");
+  });
+
+  it("throws when start >= end", async () => {
+    const node = makeRangeTextNode("hi", black);
+    mockNodes["1:1"] = node;
+    await expect(handleWriteModifyRequest(makeRequest("set_text_range_fills", ["1:1"], {
+      start: 1, end: 1, color: "#FF0000",
+    }))).rejects.toThrow("Invalid range");
+  });
+
+  it("throws for non-integer indices", async () => {
+    const node = makeRangeTextNode("hi", black);
+    mockNodes["1:1"] = node;
+    await expect(handleWriteModifyRequest(makeRequest("set_text_range_fills", ["1:1"], {
+      start: 0.5, end: 1, color: "#FF0000",
+    }))).rejects.toThrow("must be integers");
+  });
+
+  it("throws for empty text", async () => {
+    const node = makeRangeTextNode("", black);
+    mockNodes["1:1"] = node;
+    await expect(handleWriteModifyRequest(makeRequest("set_text_range_fills", ["1:1"], {
+      start: 0, end: 1, color: "#FF0000",
+    }))).rejects.toThrow("Invalid range");
+  });
+});

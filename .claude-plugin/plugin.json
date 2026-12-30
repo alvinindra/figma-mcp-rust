@@ -1,6 +1,6 @@
 {
   "name": "figma-mcp-rust",
-  "description": "Figma MCP server with full read/write access via plugin bridge. No API token, no rate limits, 73 tools, 13 skills.",
+  "description": "Figma MCP server with full read/write access via plugin bridge. No API token, no rate limits, 75 tools, 13 skills.",
   "version": "0.2.2",
   "author": {
     "name": "Alvin Indra"

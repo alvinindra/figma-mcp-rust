@@ -26,6 +26,9 @@ use crate::types::{BridgeRequest, BridgeResponse};
 
 const DEFAULT_TIMEOUT_SECS: u64 = 30;
 const GET_DOCUMENT_TIMEOUT_SECS: u64 = 60;
+/// Arbitrary user code can legitimately batch-edit hundreds of nodes, so the
+/// escape hatch gets the most generous ceiling of the built-in timeouts.
+const EXECUTE_CODE_TIMEOUT_SECS: u64 = 120;
 const PROGRESS_EXTENSION_SECS: u64 = 60;
 
 /// One in-flight request.
@@ -221,10 +224,10 @@ impl Bridge {
         }
 
         // Wait, extending the deadline whenever a progress frame arrives.
-        let base = if request_type == "get_document" {
-            GET_DOCUMENT_TIMEOUT_SECS
-        } else {
-            DEFAULT_TIMEOUT_SECS
+        let base = match request_type {
+            "get_document" => GET_DOCUMENT_TIMEOUT_SECS,
+            "execute_figma_code" => EXECUTE_CODE_TIMEOUT_SECS,
+            _ => DEFAULT_TIMEOUT_SECS,
         };
         let result = wait_with_progress(rx, progress, base).await;
 

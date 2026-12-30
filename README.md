@@ -19,7 +19,7 @@ Open-source Figma MCP server with full read/write access via plugin. No REST API
 **Highlights**
 - No Figma API token required
 - No rate limits, free plan friendly
-- **Read and Write** live Figma data via plugin bridge, 73 tools in total
+- **Read and Write** live Figma data via plugin bridge, 75 tools in total
 - Full design automation: styles, variables, components, prototypes, and content
 - Design strategies built in as MCP prompts, plus matching Claude Code skills
 
@@ -141,6 +141,7 @@ Leave out the `type` field, because Antigravity rejects it. If the tools don't s
 | `set_text` | Update text content of an existing TEXT node |
 | `set_fills` | Set solid fill color (hex) on a node |
 | `set_strokes` | Set solid stroke color and weight on a node |
+| `set_text_range_fills` | Set fill color on a character range inside a text node (per-letter coloring) |
 | `set_opacity` | Set opacity of one or more nodes (0 = transparent, 1 = opaque) |
 | `set_corner_radius` | Set corner radius, uniform or per-corner |
 | `set_auto_layout` | Set or update auto-layout (flex) properties on a frame |
@@ -213,6 +214,12 @@ Leave out the `type` field, because Antigravity rejects it. If the tools don't s
 | `ungroup_nodes` | Ungroup GROUP nodes, moving children to the parent |
 | `swap_component` | Swap the main component of an INSTANCE node |
 | `detach_instance` | Detach component instances, converting them to plain frames |
+
+### Write: Advanced
+
+| Tool | Description |
+|------|-------------|
+| `execute_figma_code` | Execute arbitrary JavaScript in the Figma plugin sandbox with the full Plugin API — escape hatch for batch operations and unsupported features |
 
 ### Read: Document & Selection
 
@@ -300,7 +307,7 @@ Each prompt is also available as a Claude Code skill when the server is installe
 
 - **Memory-safe websocket bridge**: request/response correlation uses `tokio::sync::oneshot`
   instead of Go channels guarded by `sync.Once`, removing the send-on-closed-channel race.
-- **Declarative tool table**: all 73 tool registrations live in a single static array
+- **Declarative tool table**: all tool registrations live in a single static array
   (`src/tools/definitions.rs`) instead of ~700 lines of repetitive Go handlers. New tools
   are added by appending one entry plus an optional JSON Schema builder.
 - **Structured logging via `tracing`**: every component emits per-target events

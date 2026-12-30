@@ -1,4 +1,4 @@
-//! All 73 tool definitions in one declarative table.
+//! All tool definitions in one declarative table.
 //!
 //! Each entry pairs an MCP tool description + JSON Schema with a `NodeIds`
 //! rule that determines how to split call args into `(nodeIDs, params)` before
@@ -236,6 +236,13 @@ pub static TOOLS: &[ToolDef] = &[
         special: None,
     },
     ToolDef {
+        name: "set_text_range_fills",
+        description: "Set the fill color of a character range inside a TEXT node — e.g. make just the '.' in 'COOL.' orange while the rest stays black. `start` is inclusive and `end` is exclusive; both are zero-based indices into the node's characters string (counted in UTF-16 code units, like JavaScript string indexing). Use mode='append' to stack the new fill on top of the fills of the first character in the range instead of replacing them.",
+        input_schema: set_text_range_fills_schema,
+        node_ids: NodeIds::SingleField,
+        special: None,
+    },
+    ToolDef {
         name: "move_nodes",
         description: "Move one or more nodes to an absolute canvas position. The same x/y is applied to every node independently (not a relative offset from current position).",
         input_schema: move_nodes_schema,
@@ -359,6 +366,15 @@ pub static TOOLS: &[ToolDef] = &[
         description: "Find and replace text content across all TEXT nodes in a subtree. Searches the entire current page if no nodeId is given.",
         input_schema: find_replace_text_schema,
         node_ids: NodeIds::SingleOptional,
+        special: None,
+    },
+
+    // ── Write — Escape hatch ─────────────────────────────────────────────
+    ToolDef {
+        name: "execute_figma_code",
+        description: "Execute arbitrary JavaScript inside the Figma plugin sandbox with the full `figma` Plugin API object in scope. The code runs inside an async function body: use `await` for async APIs (e.g. figma.loadFontAsync, node.exportAsync) and `return` to produce a result. Prefer the dedicated tools when they cover the task; use this as a flexible escape hatch for batch operations, unsupported properties, or custom logic. POWERFUL — the code can modify or delete anything in the document. Return JSON-serializable data; Figma node objects in the result are automatically compacted to {id, type, name} references. console.log output is captured and returned in `logs`.",
+        input_schema: execute_figma_code_schema,
+        node_ids: NodeIds::None,
         special: None,
     },
 
@@ -825,6 +841,31 @@ fn set_strokes_schema() -> Value {
             "strokeWeight": { "type": "number" }, "mode": { "type": "string" }
         },
         "required": ["nodeId", "color"]
+    })
+}
+
+fn set_text_range_fills_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "nodeId": node_id_string("TEXT node ID in colon format e.g. '4029:12345'"),
+            "start": { "type": "number", "description": "Start character index, zero-based and inclusive" },
+            "end": { "type": "number", "description": "End character index, exclusive — must be greater than start" },
+            "color": { "type": "string", "description": "Fill color as hex: #RRGGBB or #RRGGBBAA" },
+            "opacity": { "type": "number" },
+            "mode": { "type": "string", "description": "'replace' (default) or 'append'" }
+        },
+        "required": ["nodeId", "start", "end", "color"]
+    })
+}
+
+fn execute_figma_code_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "code": { "type": "string", "description": "JavaScript source executed inside an async function body with `figma` in scope. Use `return` to produce a result." }
+        },
+        "required": ["code"]
     })
 }
 
