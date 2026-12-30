@@ -4,6 +4,24 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-30
+
+### Added
+
+- **plugin:** Serialize extra fidelity and Motion fields ([4d1507c](https://github.com/alvinindra/figma-mcp-rust/commit/4d1507cee60d934ac4f169f62edc55c6978c0bad))
+- **tools:** Add set_text_range_fills and execute_figma_code ([af41ffa](https://github.com/alvinindra/figma-mcp-rust/commit/af41ffaef1314a6fd5581487671f7519d03e8fbc))
+
+### Fixed
+
+- **plugin:** Omit default-valued extra fields from serialized nodes ([019b0e2](https://github.com/alvinindra/figma-mcp-rust/commit/019b0e2a0788a06d8a83cd8759969cd908285d25))
+- **glama:** List all 73 tools in the glama manifest ([8e5c8d0](https://github.com/alvinindra/figma-mcp-rust/commit/8e5c8d045a7e66d125cd2f87fd3f72274b6b2ebd))
+
+### Documentation
+
+- **changelog:** Include the macos runner fix in 0.2.2 ([e353aa2](https://github.com/alvinindra/figma-mcp-rust/commit/e353aa2feb760ce8013608045ee655fee41d2d59))
+
+**Full diff**: [v0.2.2...v0.3.0](https://github.com/alvinindra/figma-mcp-rust/compare/v0.2.2...v0.3.0)
+
 ## [0.2.2] - 2026-11-10
 
 ### Fixed
